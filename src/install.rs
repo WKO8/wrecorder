@@ -73,6 +73,10 @@ pub fn uninstall() -> Result<()> {
     Ok(())
 }
 
+/// Arquivos que acompanham o executável no zip de release do Windows.
+#[cfg(windows)]
+const BUNDLED: [&str; 2] = ["ffmpeg.exe", "LICENSE-ffmpeg.txt"];
+
 #[cfg(windows)]
 fn win_paths() -> Result<(PathBuf, PathBuf)> {
     let local = dirs::data_local_dir().ok_or_else(|| anyhow!("LOCALAPPDATA não encontrado"))?;
@@ -90,6 +94,15 @@ pub fn install() -> Result<PathBuf> {
     let src = exe()?;
     if src.canonicalize().ok() != bin.canonicalize().ok() {
         std::fs::copy(&src, &bin).with_context(|| format!("copiando para {}", bin.display()))?;
+        // A versão de release traz o ffmpeg ao lado do executável: leva junto.
+        if let (Some(from), Some(to)) = (src.parent(), bin.parent()) {
+            for name in BUNDLED {
+                let f = from.join(name);
+                if f.is_file() {
+                    std::fs::copy(&f, to.join(name)).with_context(|| format!("copiando {name}"))?;
+                }
+            }
+        }
     }
     let ps = format!(
         "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}');$s.TargetPath='{}';$s.WorkingDirectory='{}';$s.Description='Gravador de tela e áudio';$s.Save()",
@@ -111,6 +124,11 @@ pub fn install() -> Result<PathBuf> {
 pub fn uninstall() -> Result<()> {
     let (bin, lnk) = win_paths()?;
     let _ = std::fs::remove_file(lnk);
+    if let Some(dir) = bin.parent() {
+        for name in BUNDLED {
+            let _ = std::fs::remove_file(dir.join(name));
+        }
+    }
     let _ = std::fs::remove_file(bin);
     Ok(())
 }

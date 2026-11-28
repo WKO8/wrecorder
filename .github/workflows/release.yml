@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    # Ubuntu 22.04 = glibc 2.35: o binário roda na maioria das distros atuais.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Dependências de sistema
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev libx11-dev libasound2-dev
+      - name: Compilar
+        run: cargo build --release --locked
+      - name: Empacotar
+        run: |
+          name=wrecorder-linux-x86_64
+          mkdir -p "$name"
+          cp target/release/wrecorder README.md LICENSE "$name/"
+          tar czf "$name.tar.gz" "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: wrecorder-linux-x86_64.tar.gz
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compilar
+        run: cargo build --release --locked
+      - name: Empacotar (com ffmpeg)
+        shell: pwsh
+        run: |
+          $name = "wrecorder-windows-x86_64"
+          New-Item -ItemType Directory $name | Out-Null
+          Copy-Item target/release/wrecorder.exe, README.md, LICENSE $name
+          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg
+          $dir = Get-ChildItem ffmpeg -Directory | Select-Object -First 1
+          Copy-Item "$($dir.FullName)/bin/ffmpeg.exe" $name
+          Copy-Item "$($dir.FullName)/LICENSE.txt" "$name/LICENSE-ffmpeg.txt"
+          Compress-Archive -Path $name -DestinationPath "$name.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: wrecorder-windows-x86_64.zip
+
+  release:
+    needs: [linux, windows]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Checksums
+        run: sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: WRecorder ${{ github.ref_name }}
+          files: |
+            wrecorder-linux-x86_64.tar.gz
+            wrecorder-windows-x86_64.zip
+            SHA256SUMS.txt
+          body: |
+            ## Download
+
+            | Sistema | Arquivo |
+            |---|---|
+            | **Windows 10/11** (64 bits) | `wrecorder-windows-x86_64.zip` — já inclui o ffmpeg |
+            | **Linux** (x86_64, X11 e Wayland) | `wrecorder-linux-x86_64.tar.gz` |
+
+            ### Windows
+            1. Baixe e extraia o `.zip`.
+            2. Dê dois cliques em `wrecorder.exe`.
+               (O SmartScreen pode avisar "editor desconhecido": clique em **Mais informações → Executar assim mesmo**.)
+            3. Opcional: para adicionar ao Menu Iniciar, abra um terminal na pasta e rode `.\wrecorder.exe install`.
+
+            ### Linux
+            ```bash
+            tar xzf wrecorder-linux-x86_64.tar.gz
+            cd wrecorder-linux-x86_64
+            ./wrecorder install   # adiciona "WRecorder" ao menu de aplicativos
+            ```
+            Precisa do `ffmpeg` instalado (`sudo apt install ffmpeg`, `sudo dnf install ffmpeg`, `sudo pacman -S ffmpeg`).
+            No **Wayland** também: `sudo apt install gstreamer1.0-pipewire gstreamer1.0-plugins-good gstreamer1.0-tools`.
+
+            O ffmpeg incluído no zip do Windows é distribuído sob a GPL (veja `LICENSE-ffmpeg.txt`).
