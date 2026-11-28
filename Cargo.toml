@@ -1,6 +1,6 @@
 [package]
 name = "wrecorder"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Gravador de tela e áudio rápido para Linux e Windows (MP4 / WAV / MP3)"
 license = "MIT"

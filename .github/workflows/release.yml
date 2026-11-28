@@ -51,10 +51,21 @@ jobs:
           Copy-Item "$($dir.FullName)/bin/ffmpeg.exe" $name
           Copy-Item "$($dir.FullName)/LICENSE.txt" "$name/LICENSE-ffmpeg.txt"
           Compress-Archive -Path $name -DestinationPath "$name.zip"
+      - name: Instalador (.exe)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & $iscc "/DMyVersion=$version" "/DSrcDir=$PWD\wrecorder-windows-x86_64" "/O$PWD" packaging/windows/wrecorder.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Rename-Item "WRecorder-Setup-$version.exe" "WRecorder-Setup-windows-x86_64.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: wrecorder-windows-x86_64.zip
+          path: |
+            wrecorder-windows-x86_64.zip
+            WRecorder-Setup-windows-x86_64.exe
 
   release:
     needs: [linux, windows]
@@ -65,11 +76,12 @@ jobs:
         with:
           merge-multiple: true
       - name: Checksums
-        run: sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+        run: sha256sum *.tar.gz *.zip *.exe > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           name: WRecorder ${{ github.ref_name }}
           files: |
+            WRecorder-Setup-windows-x86_64.exe
             wrecorder-linux-x86_64.tar.gz
             wrecorder-windows-x86_64.zip
             SHA256SUMS.txt
@@ -78,14 +90,16 @@ jobs:
 
             | Sistema | Arquivo |
             |---|---|
-            | **Windows 10/11** (64 bits) | `wrecorder-windows-x86_64.zip` — já inclui o ffmpeg |
+            | **Windows 10/11** (64 bits) | **`WRecorder-Setup-windows-x86_64.exe`** — instalador, já inclui o ffmpeg |
+            | Windows portátil (sem instalar) | `wrecorder-windows-x86_64.zip` |
             | **Linux** (x86_64, X11 e Wayland) | `wrecorder-linux-x86_64.tar.gz` |
 
             ### Windows
-            1. Baixe e extraia o `.zip`.
-            2. Dê dois cliques em `wrecorder.exe`.
+            1. Baixe e abra o **`WRecorder-Setup-windows-x86_64.exe`** e clique em **Avançar** até o fim. Não precisa de administrador.
                (O SmartScreen pode avisar "editor desconhecido": clique em **Mais informações → Executar assim mesmo**.)
-            3. Opcional: para adicionar ao Menu Iniciar, abra um terminal na pasta e rode `.\wrecorder.exe install`.
+            2. Procure **WRecorder** no Menu Iniciar. Para desinstalar, use **Configurações → Aplicativos**.
+
+            Prefere sem instalar? Baixe o `.zip`, extraia e abra o `wrecorder.exe`.
 
             ### Linux
             ```bash

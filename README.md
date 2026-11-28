@@ -18,7 +18,7 @@ Gravador de **tela (MP4)** e **áudio (WAV / MP3)** rápido, para **Linux** (X11
 
 Baixe a versão mais recente em **[Releases](https://github.com/WKO8/wrecorder/releases/latest)**:
 
-- **Windows 10/11**: `wrecorder-windows-x86_64.zip` — extraia e abra o `wrecorder.exe` (o ffmpeg já vem junto).
+- **Windows 10/11**: `WRecorder-Setup-windows-x86_64.exe` — instalador; abra, clique em Avançar e procure **WRecorder** no Menu Iniciar (o ffmpeg já vem junto). Prefere sem instalar? Use o `wrecorder-windows-x86_64.zip`.
 - **Linux**: `wrecorder-linux-x86_64.tar.gz` — extraia e rode `./wrecorder install` para adicionar ao menu de aplicativos (precisa do `ffmpeg` instalado; veja [Requisitos](#requisitos)).
 
 ## Capturas de tela
@@ -41,7 +41,7 @@ Baixe a versão mais recente em **[Releases](https://github.com/WKO8/wrecorder/r
 |---|---|
 | Linux (X11) | `ffmpeg` com x11grab e pulse (padrão nas distros) |
 | Linux (Wayland) | `ffmpeg` + GStreamer: `sudo apt install gstreamer1.0-pipewire gstreamer1.0-plugins-good gstreamer1.0-tools` |
-| Windows 10/11 | nada, se usar o zip da release (já inclui o ffmpeg); compilando você mesmo: `winget install Gyan.FFmpeg` |
+| Windows 10/11 | nada, se usar o instalador ou o zip da release (já incluem o ffmpeg); compilando você mesmo: `winget install Gyan.FFmpeg` |
 
 ## Compilar
 
